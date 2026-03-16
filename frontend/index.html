@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peblo AI Quiz Engine (Frontend)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; max-width: 900px; }
+    h1 { margin-top: 0; }
+    section { margin-bottom: 32px; padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
+    label { display: block; margin-top: 8px; }
+    input[type=text], input[type=number], select, textarea { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 10px 16px; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; }
+    .status { margin-top: 8px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Peblo AI Quiz Engine - Test UI</h1>
+
+  <section>
+    <h2>1) Ingest PDF</h2>
+    <form id="ingest-form">
+      <label>
+        Title
+        <input type="text" id="ingest-title" required value="Sample Book" />
+      </label>
+      <label>
+        Grade
+        <input type="number" id="ingest-grade" required value="3" min="1" max="12" />
+      </label>
+      <label>
+        Subject
+        <input type="text" id="ingest-subject" required value="Math" />
+      </label>
+      <label>
+        PDF File
+        <input type="file" id="ingest-file" accept="application/pdf" required />
+      </label>
+      <button type="submit">Upload & Ingest</button>
+    </form>
+    <div class="status" id="ingest-status"></div>
+    <pre id="ingest-result"></pre>
+  </section>
+
+  <section>
+    <h2>2) Generate Quiz</h2>
+    <form id="generate-form">
+      <label>
+        source_id
+        <input type="text" id="generate-source" placeholder="SRC_xxx" required />
+      </label>
+      <button type="submit">Generate</button>
+    </form>
+    <div class="status" id="generate-status"></div>
+    <pre id="generate-result"></pre>
+  </section>
+
+  <section>
+    <h2>3) Fetch Quiz</h2>
+    <form id="fetch-form">
+      <label>
+        Topic (optional)
+        <input type="text" id="fetch-topic" placeholder="shapes" />
+      </label>
+      <label>
+        Difficulty (optional)
+        <select id="fetch-difficulty">
+          <option value="">(any)</option>
+          <option value="easy">easy</option>
+          <option value="medium">medium</option>
+          <option value="hard">hard</option>
+        </select>
+      </label>
+      <label>
+        Limit
+        <input type="number" id="fetch-limit" value="10" min="1" max="100" />
+      </label>
+      <button type="submit">Fetch</button>
+    </form>
+    <div class="status" id="fetch-status"></div>
+    <pre id="fetch-result"></pre>
+  </section>
+
+  <section>
+    <h2>4) Submit Answer</h2>
+    <form id="submit-form">
+      <label>
+        Student ID
+        <input type="text" id="submit-student" value="S001" required />
+      </label>
+      <label>
+        Question ID
+        <input type="number" id="submit-question" value="1" required />
+      </label>
+      <label>
+        Selected Answer
+        <input type="text" id="submit-answer" value="A" required />
+      </label>
+      <button type="submit">Submit</button>
+    </form>
+    <div class="status" id="submit-status"></div>
+    <pre id="submit-result"></pre>
+  </section>
+
+  <section>
+    <h2>5) Student Progress</h2>
+    <form id="progress-form">
+      <label>
+        Student ID
+        <input type="text" id="progress-student" value="S001" required />
+      </label>
+      <button type="submit">Get Progress</button>
+    </form>
+    <div class="status" id="progress-status"></div>
+    <pre id="progress-result"></pre>
+  </section>
+
+  <script>
+    const jsonPretty = (obj) => JSON.stringify(obj, null, 2);
+
+    const parseResponse = async (res) => {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return text;
+      }
+    };
+
+    const postJson = async (url, body) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return res;
+    };
+
+    document.getElementById("ingest-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById("ingest-status");
+      const resultEl = document.getElementById("ingest-result");
+      statusEl.textContent = "Uploading...";
+      resultEl.textContent = "";
+
+      const fileInput = document.getElementById("ingest-file");
+      const title = document.getElementById("ingest-title").value;
+      const grade = document.getElementById("ingest-grade").value;
+      const subject = document.getElementById("ingest-subject").value;
+
+      const form = new FormData();
+      form.append("file", fileInput.files[0]);
+      form.append("title", title);
+      form.append("grade", grade);
+      form.append("subject", subject);
+
+      try {
+        const response = await fetch("/ingest", { method: "POST", body: form });
+        const data = await parseResponse(response);
+        statusEl.textContent = response.ok ? "Success" : "Error";
+        resultEl.textContent = jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = "Error";
+        resultEl.textContent = String(err);
+      }
+    });
+
+    document.getElementById("generate-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById("generate-status");
+      const resultEl = document.getElementById("generate-result");
+      statusEl.textContent = "Generating...";
+      resultEl.textContent = "";
+
+      const source_id = document.getElementById("generate-source").value;
+      try {
+        const res = await postJson("/generate-quiz", { source_id });
+        const data = await parseResponse(res);
+        statusEl.textContent = res.ok ? "Done" : "Error";
+        resultEl.textContent = jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = "Error";
+        resultEl.textContent = String(err);
+      }
+    });
+
+    document.getElementById("fetch-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById("fetch-status");
+      const resultEl = document.getElementById("fetch-result");
+      statusEl.textContent = "Fetching...";
+      resultEl.textContent = "";
+
+      const topic = document.getElementById("fetch-topic").value;
+      const difficulty = document.getElementById("fetch-difficulty").value;
+      const limit = document.getElementById("fetch-limit").value;
+
+      const params = new URLSearchParams();
+      if (topic) params.set("topic", topic);
+      if (difficulty) params.set("difficulty", difficulty);
+      if (limit) params.set("limit", limit);
+
+      try {
+        const res = await fetch(`/quiz?${params.toString()}`);
+        const data = await parseResponse(res);
+        statusEl.textContent = res.ok ? "Done" : "Error";
+        resultEl.textContent = jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = "Error";
+        resultEl.textContent = String(err);
+      }
+    });
+
+    document.getElementById("submit-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById("submit-status");
+      const resultEl = document.getElementById("submit-result");
+      statusEl.textContent = "Submitting...";
+      resultEl.textContent = "";
+
+      const student_id = document.getElementById("submit-student").value;
+      const question_id = Number(document.getElementById("submit-question").value);
+      const selected_answer = document.getElementById("submit-answer").value;
+
+      try {
+        const res = await postJson("/submit-answer", { student_id, question_id, selected_answer });
+        const data = await parseResponse(res);
+        statusEl.textContent = res.ok ? "Done" : "Error";
+        resultEl.textContent = jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = "Error";
+        resultEl.textContent = String(err);
+      }
+    });
+
+    document.getElementById("progress-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById("progress-status");
+      const resultEl = document.getElementById("progress-result");
+      statusEl.textContent = "Loading...";
+      resultEl.textContent = "";
+
+      const student_id = document.getElementById("progress-student").value;
+      try {
+        const res = await fetch(`/student-progress?student_id=${encodeURIComponent(student_id)}`);
+        const data = await parseResponse(res);
+        statusEl.textContent = res.ok ? "Done" : "Error";
+        resultEl.textContent = jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = "Error";
+        resultEl.textContent = String(err);
+      }
+    });
+  </script>
+</body>
+</html>

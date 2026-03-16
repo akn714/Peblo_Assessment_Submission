@@ -1,0 +1,4 @@
+/data
+.env
+peblo.db
+__pycache__/
